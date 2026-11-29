@@ -2,279 +2,180 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0c1626">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AI Sentinel Command Center</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap">
+<meta name="theme-color" content="#0c1626">
+<title>AI Sentinel Public Alert</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-/* ===================================================================
-   AI SENTINEL COMMAND CENTER  -  styles
-   Dark control-room palette. Locked to dark on purpose.
-   =================================================================== */
-:root{
-  --bg:#0c1626; --bg2:#0a1220; --pn:#13233a; --pn2:#1a2f4c; --tx:#e8eff9; --mu:#8fa3bf; --bd:#27405f;
-  --ok:#2fd1a0; --wn:#ffb02e; --al:#ff5a5a; --ac:#38c6e8; --ai:#a99bff;
-  --tint:var(--ok); color-scheme:dark;
-  box-sizing:border-box;
-  padding-top:env(safe-area-inset-top,0px);
-  padding-bottom:env(safe-area-inset-bottom,0px);
-}
-*,*::before,*::after{box-sizing:inherit}
-html{background:#0c1626;scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
-h1,h2,h3,h4,p{margin:0}
-button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid var(--bd);background:var(--pn);border-radius:10px;padding:9px 14px;min-height:42px;transition:background .15s,border-color .15s,transform .1s}
-button:hover{background:var(--pn2)}
-button:active{transform:scale(.98)}
-button:disabled{opacity:.45;cursor:not-allowed}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
-.pri{background:var(--ac);border-color:var(--ac);color:#04202b;font-weight:600}
-.pri:hover{background:#5fd3ee}
-.dng{background:var(--al);border-color:var(--al);color:#2b0606;font-weight:600}
-.dng:hover{background:#ff7a7a}
-.ghost{background:transparent}
-.sm{min-height:34px;padding:5px 10px;font-size:13px;border-radius:8px}
-.num{font-family:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;font-weight:600;letter-spacing:.01em}
+:root{--bg:#0c1626;--pn:#13233a;--tx:#e8eff9;--mu:#8fa3bf;--bd:#27405f;--ok:#2fd1a0;--wn:#ffb02e;--al:#ff5a5a;--ac:#38c6e8;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{height:100%;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0a1220;border-bottom:1px solid var(--bd)}
+header h1{font-size:17px;margin:0;flex:1}
+.st{font-size:12.5px;color:var(--mu);display:flex;align-items:center;gap:6px}
+.st i{width:9px;height:9px;border-radius:50%;background:var(--wn)}
+.st.live i{background:var(--ok)}.st.off i{background:var(--al)}
+#strip{padding:8px 14px;background:#0a1220;border-bottom:1px solid var(--bd);font-size:13.5px}
+#strip.hi{background:#3a1216;border-color:var(--al)}
+#map{flex:1;min-height:0;background:#08111f}
+.bar{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:#0a1220;border-top:1px solid var(--bd)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--bd);background:var(--pn);border-radius:12px;padding:12px 14px;min-height:46px;cursor:pointer}
+button.sos{flex:1;background:var(--al);border-color:var(--al);color:#2b0606;font-weight:700;font-size:16px}
+button.pri{background:var(--ac);border-color:var(--ac);color:#04202b;font-weight:600}
+a.call{display:flex;align-items:center;border:1px solid var(--bd);background:var(--pn);border-radius:12px;padding:0 14px;color:var(--tx);text-decoration:none}
+dialog{border:2px solid var(--al);border-radius:18px;background:var(--pn);color:var(--tx);width:calc(100vw - 20px);max-width:480px;padding:16px;max-height:calc(100dvh - 20px);overflow:auto}
+dialog.ok{border-color:var(--ok)}
+dialog::backdrop{background:rgba(3,8,16,.75)}
+dialog h2{margin:0 0 8px;font-size:22px}
+label{display:grid;gap:4px;margin:10px 0;color:var(--mu);font-size:13.5px}
+select,input,textarea{width:100%;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--bg)}
+textarea{min-height:80px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.row button{flex:1}
 .mu{color:var(--mu)}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.sp{flex:1}
-.hide{display:none!important}
-[hidden]{display:none!important}
+.box{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;margin:8px 0;font-size:14px}
+.box b{display:block}
+#toast{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top,0px));z-index:999;background:var(--pn);border:1px solid var(--wn);border-left:5px solid var(--wn);border-radius:12px;padding:10px 14px;display:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>🛡️ Public Alert</h1><div class="st" id="st"><i></i><span>Connecting…</span></div></header>
+  <div id="strip">Loading dangers…</div>
+  <div id="toast" role="alert"></div>
+  <div id="map"></div>
+  <div class="bar">
+    <button class="sos" id="sosBtn">🚨 Report emergency</button>
+    <button id="locBtn" aria-label="My location">📍</button>
+    <a class="call" id="callBtn" href="#">📞</a>
+  </div>
+</div>
 
-/* ---------- login ---------- */
-#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:
-  radial-gradient(900px 500px at 20% -10%,rgba(56,198,232,.13),transparent 60%),
-  radial-gradient(700px 500px at 100% 100%,rgba(169,155,255,.10),transparent 60%),var(--bg)}
-#login form{width:100%;max-width:380px;background:var(--pn);border:1px solid var(--bd);border-radius:18px;padding:26px;display:grid;gap:12px}
-#login h1{font-size:27px;line-height:1.1;font-family:"IBM Plex Sans Condensed",system-ui,sans-serif;font-weight:700}
-#login label{display:grid;gap:4px;color:var(--mu);font-size:14px}
-input,select,textarea{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);min-height:42px}
-textarea{min-height:90px;resize:vertical}
-.brandrow{display:flex;align-items:center;gap:10px}
-.logo{width:38px;height:38px;flex:none}
+<dialog id="dForm">
+  <h2>Report an emergency</h2>
+  <form id="f" method="dialog">
+    <label>What is happening?
+      <select id="type"><option>Fire</option><option>Flood / water level</option><option>Gas leak / smoke</option><option>Earthquake damage</option><option>Accident</option><option>Medical emergency</option><option>Other danger</option></select></label>
+    <label>How serious?
+      <select id="lvl"><option value="1">Low</option><option value="2" selected>Medium</option><option value="3">High – people in danger</option></select></label>
+    <label>Describe it (what happens at this place)
+      <textarea id="txt" maxlength="400" placeholder="Example: Smoke coming from the market building"></textarea></label>
+    <div class="box"><b>Location</b><span id="locTxt" class="mu">Getting GPS…</span><br><span class="mu">Or tap the map to choose the place.</span></div>
+    <div class="row"><button type="button" id="cancel">Cancel</button><button type="submit" class="pri">Send now</button></div>
+  </form>
+</dialog>
 
-/* ---------- shell ---------- */
-#app{min-height:100vh}
-.top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg2);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:30}
-.top h2{font-size:18px;font-family:"IBM Plex Sans Condensed",system-ui,sans-serif;font-weight:700;white-space:nowrap}
-.top small{display:block;color:var(--mu);font-size:12px;line-height:1.1}
-.conn{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mu);white-space:nowrap}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--mu);flex:none}
-.conn.live .dot{background:var(--ok)}.conn.off .dot{background:var(--al)}.conn.demo .dot{background:var(--wn)}
-.iconbtn{position:relative;width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center}
-.iconbtn svg{width:20px;height:20px}
-.badgeN{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--al);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 4px}
-#clock{color:var(--mu);font-size:13px;display:none}
-.shell{display:block}
-nav#nav{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;background:var(--bg2);border-bottom:1px solid var(--bd);position:sticky;top:61px;z-index:29;scrollbar-width:none}
-nav#nav::-webkit-scrollbar{display:none}
-nav#nav button{flex:none;display:inline-flex;align-items:center;gap:7px;border-radius:99px;min-height:38px;padding:6px 14px;background:transparent;border-color:transparent;color:var(--mu)}
-nav#nav button svg{width:18px;height:18px}
-nav#nav button[aria-current="page"]{background:var(--pn2);border-color:var(--bd);color:var(--tx);font-weight:600}
-nav#nav button .nb{background:var(--al);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;min-width:18px;text-align:center}
-main{padding:14px;max-width:1280px;margin:0 auto}
-.view{display:none}
-.view.on{display:block}
-.vt{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:2px 0 12px;flex-wrap:wrap}
-.vt h3{font-size:22px;font-family:"IBM Plex Sans Condensed",system-ui,sans-serif;font-weight:700}
-.vt p{color:var(--mu);font-size:14px}
+<dialog id="dSent" class="ok">
+  <h2>✅ Emergency sent</h2>
+  <p class="mu" id="sentSub"></p>
+  <div id="sentInfo"></div>
+  <div class="row"><button class="pri" id="sentOk">OK</button></div>
+</dialog>
 
-/* ---------- cards and grids ---------- */
-.card{background:var(--pn);border:1px solid var(--bd);border-radius:16px;padding:14px;min-width:0}
-.card>h4,.ch{font-size:13px;font-weight:600;color:var(--mu);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;letter-spacing:.02em}
-.grid{display:grid;gap:12px}
-.g2{grid-template-columns:1fr}.g3{grid-template-columns:1fr}.g4{grid-template-columns:1fr 1fr}.g6{grid-template-columns:1fr 1fr}
-.stack{display:grid;gap:12px;align-content:start}
-.kpi{background:var(--pn);border:1px solid var(--bd);border-radius:14px;padding:10px 12px}
-.kpi small{display:block;color:var(--mu);font-size:12px}
-.kpi b{font-size:24px;line-height:1.15}
-.kpi span{font-size:12px;color:var(--mu);margin-left:3px}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:var(--bg);border:1px solid var(--bd);font-size:12.5px;color:var(--mu)}
-.chip.on{border-color:var(--tint);color:var(--tx);font-weight:600}
-.chip.ok{border-color:var(--ok);color:var(--ok)}.chip.wn{border-color:var(--wn);color:var(--wn)}.chip.al{border-color:var(--al);color:var(--al)}
-.bar{height:8px;border-radius:5px;background:var(--bg);overflow:hidden;border:1px solid var(--bd)}
-.bar i{display:block;height:100%;border-radius:5px;background:var(--ok);transition:width .5s,background .3s}
-.bar.wn i{background:var(--wn)}.bar.al i{background:var(--al)}
-.list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.list li{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;font-size:14px;display:flex;justify-content:space-between;gap:10px}
-.list li span{color:var(--mu);text-align:right}
-.list li.l2{border-left:4px solid var(--al)}.list li.l1{border-left:4px solid var(--wn)}.list li.l0{border-left:4px solid var(--bd)}
-.list time{color:var(--mu);font-size:12.5px;margin-right:8px;white-space:nowrap}
-.empty{color:var(--mu);font-size:14px;padding:8px 2px}
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const C = window.SENTINEL, DB = C.DB_URL.replace(/\/$/,""), LV = C.LEVELS;
+const $ = id => document.getElementById(id);
+let MINE = JSON.parse(localStorage.getItem("mine2") || "{}");
+let pick = null, gps = null, live = {}, readings = {}, lastSend = 0, seen = new Set(), first = true;
+const saveMine = () => localStorage.setItem("mine2", JSON.stringify(MINE));
 
-/* ---------- hero ---------- */
-#hero{border-radius:18px;padding:16px;background:color-mix(in srgb,var(--tint) 15%,var(--pn));border:2px solid var(--tint);transition:background .4s,border-color .4s;display:grid;gap:12px}
-#hero.alert{animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{background:color-mix(in srgb,var(--tint) 30%,var(--pn))}}
-.hero-main{display:grid;grid-template-columns:1fr 150px;gap:10px;align-items:center}
-#hstat{font-size:38px;line-height:1.05;color:var(--tint)}
-#hmsg{margin-top:6px;font-size:15.5px}
-.gauge{position:relative;width:150px;height:96px}
-.gauge svg{display:block;width:150px;height:96px}
-.gauge .gv{position:absolute;left:0;right:0;bottom:2px;text-align:center}
-.gauge .gv b{font-size:30px;line-height:1}
-.gauge .gv small{display:block;color:var(--mu);font-size:11.5px}
+const map = L.map("map").setView(C.CENTER,15);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+const layer = L.layerGroup().addTo(map);
+const pickMark = L.marker(C.CENTER,{opacity:0}).addTo(map);
 
-/* ---------- camera ---------- */
-.cam{position:relative;border-radius:12px;overflow:hidden;background:#05090f;border:1px solid var(--bd);aspect-ratio:16/9}
-.cam canvas,.cam img{width:100%;height:100%;display:block;object-fit:contain;background:#05090f}
-.cam .tag{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.55);padding:2px 8px;border-radius:8px;font-size:12px;color:#7dffbe}
-.cam .note{position:absolute;left:8px;right:8px;bottom:8px;font-size:13px;color:#fff;background:rgba(0,0,0,.6);padding:4px 8px;border-radius:8px}
-.cam.night canvas,.cam.night img{filter:grayscale(1) sepia(1) hue-rotate(70deg) saturate(3) brightness(1.15)}
-.camtools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+const dist=(a,b,c,d)=>{const R=6371000,t=Math.PI/180,x=(c-a)*t,y=(d-b)*t,h=Math.sin(x/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const fmt=m=>m<1000?Math.round(m)+" m":(m/1000).toFixed(1)+" km";
+const nearest=(k,la,ln)=>C.DEVICES.filter(d=>d.kind===k).map(d=>({...d,d:dist(la,ln,d.lat,d.lng)})).sort((a,b)=>a.d-b.d)[0]||null;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const status=(cls,t)=>{$("st").className="st "+cls;$("st").lastChild.textContent=t};
+function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",7000);if(navigator.vibrate)navigator.vibrate([200,100,200])}
+const get=p=>fetch(DB+"/"+p+".json").then(r=>{if(!r.ok)throw 0;return r.json()});
+const active=()=>Object.entries(live).filter(([,r])=>r&&r.active!==false);
 
-/* ---------- sensors ---------- */
-.stile{border-left:5px solid var(--ok)}
-.stile.warn{border-left-color:var(--wn)}.stile.alert{border-left-color:var(--al)}
-.stile .big{font-size:34px;line-height:1.1}
-.stile .big span{font-size:14px;color:var(--mu);margin-left:4px}
-.chart{width:100%;height:120px;display:block}
-.chart.tall{height:200px}
-.mm{display:flex;gap:14px;font-size:12.5px;color:var(--mu);margin:4px 0 8px;flex-wrap:wrap}
-.thr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.thr label{display:grid;gap:3px;font-size:12.5px;color:var(--mu)}
-.thr input{min-height:36px;padding:6px 8px}
-.tr{font-size:13px}.tr.up{color:var(--wn)}.tr.dn{color:var(--ac)}
-
-/* ---------- tables ---------- */
-.tw{overflow-x:auto;border:1px solid var(--bd);border-radius:12px}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--bd);white-space:nowrap}
-th{color:var(--mu);font-weight:500;font-size:12.5px;background:var(--bg2)}
-tr:last-child td{border-bottom:0}
-tbody tr{cursor:pointer}tbody tr:hover{background:var(--pn2)}
-.heat{display:grid;gap:4px;font-size:12.5px}
-.hrow{display:grid;grid-template-columns:110px repeat(4,1fr);gap:4px;align-items:center}
-.hc{height:30px;border-radius:6px;background:var(--bg);border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mu)}
-.hc.l1{background:color-mix(in srgb,var(--wn) 30%,var(--bg));color:var(--tx);border-color:var(--wn)}
-.hc.l2{background:color-mix(in srgb,var(--al) 35%,var(--bg));color:var(--tx);border-color:var(--al)}
-
-/* ---------- map ---------- */
-.mapwrap{position:relative;border-radius:14px;overflow:hidden;background:#08111f;border:1px solid var(--bd)}
-#map{display:block;width:100%;height:auto}
-#map .zone{fill:rgba(56,198,232,.05);stroke:var(--bd);stroke-width:1.5;transition:fill .4s,stroke .4s}
-#map .zone.l1{fill:rgba(255,176,46,.14);stroke:var(--wn)}
-#map .zone.l2{fill:rgba(255,90,90,.18);stroke:var(--al)}
-#map text{fill:var(--mu);font-size:13px;font-family:"IBM Plex Sans",sans-serif}
-#map .zl{font-size:15px;font-weight:600;fill:var(--tx)}
-#map .node{cursor:pointer}
-#map .node circle{fill:var(--pn);stroke:var(--ok);stroke-width:3;transition:stroke .3s}
-#map .node.l1 circle{stroke:var(--wn)}#map .node.l2 circle{stroke:var(--al)}
-#map .node text{fill:var(--tx);font-size:11px;font-weight:600;text-anchor:middle;dominant-baseline:central;pointer-events:none}
-#map .node .nl{font-size:12px;font-weight:400;fill:var(--mu);text-anchor:middle;dominant-baseline:auto}
-#map .ring{fill:none;stroke:var(--al);stroke-width:3;opacity:0}
-#map.siren .ring{animation:ringout 1.6s ease-out infinite}
-#map .ring.d2{animation-delay:.5s}#map .ring.d3{animation-delay:1s}
-@keyframes ringout{0%{r:8;opacity:.9}100%{r:70;opacity:0}}
-#map .evac{fill:none;stroke:var(--ok);stroke-width:4;stroke-dasharray:10 10;opacity:0}
-#map.evacon .evac{opacity:.95;animation:dash 1s linear infinite}
-@keyframes dash{to{stroke-dashoffset:-20}}
-#map .ov{opacity:0;transition:opacity .5s}
-#map .ov.on{opacity:1}
-#map .flame{fill:#ff8a1f;animation:fl .7s ease-in-out infinite alternate;transform-origin:center;transform-box:fill-box}
-#map .flame.f2{fill:#ffd23a;animation-delay:.25s}
-@keyframes fl{from{transform:scale(.7);opacity:.7}to{transform:scale(1.25);opacity:1}}
-#map .flood{fill:rgba(40,120,220,.55)}
-#map .gasc{fill:rgba(169,155,255,.35);animation:fl 1.6s ease-in-out infinite alternate}
-#map .qk{fill:none;stroke:var(--wn);stroke-width:3}
-#map .qk{animation:ringout 1.4s ease-out infinite}
-#map .drone{transition:transform .9s linear}
-.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--mu);margin-top:8px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
-
-/* ---------- controls ---------- */
-.field{display:grid;gap:4px;margin:8px 0;font-size:14px;color:var(--mu)}
-.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:14.5px}
-.toggle:last-child{border-bottom:0}
-.toggle input{appearance:none;-webkit-appearance:none;width:46px;height:26px;min-height:0;padding:0;border-radius:13px;background:var(--bg);border:1px solid var(--bd);position:relative;flex:none;cursor:pointer;transition:background .2s}
-.toggle input::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--mu);transition:transform .2s,background .2s}
-.toggle input:checked{background:color-mix(in srgb,var(--ac) 40%,var(--bg));border-color:var(--ac)}
-.toggle input:checked::after{transform:translateX(20px);background:var(--ac)}
-input[type=range]{padding:0;min-height:28px;accent-color:var(--ac)}
-.seg{display:flex;gap:6px;flex-wrap:wrap}
-.seg button[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:#04202b;font-weight:600}
-.phone{width:180px;margin:6px auto;border:3px solid #3a5578;border-radius:24px;padding:14px 10px;background:#05090f;min-height:200px}
-.phone .pm{background:var(--al);color:#fff;border-radius:12px;padding:10px;font-size:13px;line-height:1.35}
-.board{margin-top:8px;background:#001a33;border:3px solid var(--ac);border-radius:6px;padding:10px;text-align:center;font-family:"IBM Plex Sans Condensed",system-ui,sans-serif}
-.board b{display:block;color:var(--al);font-size:24px}
-.board span{color:#9fc4ff;font-size:14px}
-.drone-st{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
-.steps i{height:6px;border-radius:3px;background:var(--bg);border:1px solid var(--bd)}
-.steps i.on{background:var(--ac);border-color:var(--ac)}
-.viewer [data-ctl]{opacity:.45;pointer-events:none}
-
-/* ---------- dialogs and toasts ---------- */
-dialog{border:2px solid var(--wn);border-radius:18px;padding:0;width:calc(100vw - 20px);max-width:600px;max-height:calc(100dvh - 20px);overflow:auto;background:var(--pn);color:var(--tx);box-shadow:0 24px 70px rgba(0,0,0,.55)}
-dialog.alert{border-color:var(--al)}
-dialog.plain{border-color:var(--bd)}
-dialog[open]{animation:pop .3s cubic-bezier(.2,1.4,.4,1)}
-@keyframes pop{from{transform:scale(.85);opacity:0}}
-dialog::backdrop{background:rgba(3,8,16,.72)}
-.dh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:16px 16px 6px}
-.dh h2{font-size:28px;line-height:1.1;color:var(--wn)}
-dialog.alert .dh h2{color:var(--al)}
-dialog.plain .dh h2{color:var(--tx);font-size:22px}
-.dh p{margin-top:4px;color:var(--mu);font-size:14px}
-.tabs{display:flex;gap:6px;padding:8px 16px 0;flex-wrap:wrap}
-.tabs button[aria-selected="true"]{background:var(--ac);border-color:var(--ac);color:#04202b;font-weight:600}
-.pane{padding:12px 16px}
-.dact{display:flex;flex-wrap:wrap;gap:8px;padding:4px 16px 16px}
-.ring{position:relative;width:150px;height:150px;margin:2px auto 6px}
-.ring svg{display:block}
-.ring .rn{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.ring b{font-size:40px;line-height:1}.ring small{color:var(--mu);font-size:13px}
-#rc{stroke:var(--wn)}dialog.alert #rc{stroke:var(--al)}
-#toasts{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:grid;gap:8px;z-index:60;pointer-events:none;max-width:420px}
-.toast{background:var(--pn2);border:1px solid var(--bd);border-left:5px solid var(--ac);border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:pop .25s}
-.toast.l1{border-left-color:var(--wn)}.toast.l2{border-left-color:var(--al)}
-pre{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;overflow:auto;font-size:12.5px;max-height:240px;margin:8px 0 0;white-space:pre-wrap}
-.ai{border-color:color-mix(in srgb,var(--ai) 55%,var(--bd))}
-.ai .ch{color:var(--ai)}
-.rec{margin:8px 0 0;padding-left:18px;display:grid;gap:4px;font-size:14.5px}
-.sumtxt{font-size:15.5px;line-height:1.5}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-
-/* ---------- wide screens ---------- */
-@media (min-width:700px){
-  .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g6{grid-template-columns:repeat(3,1fr)}
-  #clock{display:block}
+function draw(){
+  layer.clearLayers();
+  C.DEVICES.forEach(d=>{
+    const rd=readings[d.id], v=rd?`<br>Reading: <b>${esc(rd.value)}</b> (${esc(rd.level||"normal")})`:"";
+    L.circleMarker([d.lat,d.lng],{radius:7,color:d.kind==="camera"?"#a99bff":"#38c6e8",fillOpacity:.9,weight:2}).bindPopup(`<b>${esc(d.name)}</b>${v}`).addTo(layer);
+  });
+  active().forEach(([id,r])=>{
+    const l=LV[r.level]||LV[2];
+    L.circle([r.lat,r.lng],{radius:80+r.level*90,color:l.color,weight:1,fillOpacity:.15}).addTo(layer);
+    L.circleMarker([r.lat,r.lng],{radius:8+r.level*3,color:l.color,fillColor:l.color,fillOpacity:.85,weight:2})
+      .bindPopup(`<b>${esc(l.name)} · ${esc(r.type)}</b><br>${esc(r.text)}<br><small>${new Date(r.ts).toLocaleTimeString()}</small>`).addTo(layer);
+  });
+  Object.values(MINE).forEach(m=>{ if(m.s==="pending") L.circleMarker([m.lat,m.lng],{radius:10,color:"#cfd8e6",fillOpacity:.4,weight:2}).bindPopup("Your report – waiting for approval").addTo(layer) });
 }
-@media (min-width:1000px){
-  .shell{display:grid;grid-template-columns:210px 1fr;align-items:start}
-  nav#nav{flex-direction:column;overflow:visible;position:sticky;top:61px;height:calc(100vh - 61px);border-bottom:0;border-right:1px solid var(--bd);padding:14px 10px}
-  nav#nav button{border-radius:12px;width:100%;justify-content:flex-start}
-  .g6{grid-template-columns:repeat(6,1fr)}
-  main{padding:18px 22px}
+function strip(){
+  const a=active(), n=l=>a.filter(([,r])=>r.level===l).length, s=$("strip");
+  let t=a.length?`🔴 ${n(3)} high · 🟠 ${n(2)} medium · 🟡 ${n(1)} low`:"✅ No active dangers reported";
+  if(a.length&&gps){const b=a.map(([,r])=>({r,d:dist(gps.lat,gps.lng,r.lat,r.lng)})).sort((x,y)=>x.d-y.d)[0];t+=` · nearest: ${esc(b.r.type)} ${fmt(b.d)}`;s.className=b.d<1000&&b.r.level===3?"hi":""}
+  else s.className="";
+  s.innerHTML=t;
 }
+async function poll(){
+  try{
+    const [lv,sn]=await Promise.all([get("live"),get("sensors")]);
+    live=lv||{}; readings=sn||{};
+    for(const id of Object.keys(MINE)) if(MINE[id].s==="pending"){
+      const r=await get("inbox/"+id).catch(()=>null);
+      if(r&&r.status&&r.status!=="pending"){MINE[id].s=r.status;saveMine();toast(r.status==="approved"?"✅ Your report was approved and is now shown to everyone.":"Your report was reviewed and not published.")}
+    }
+    active().forEach(([id,r])=>{
+      if(seen.has(id))return; seen.add(id);
+      if(!first&&!MINE[id]) toast(`⚠️ ${(LV[r.level]||LV[2]).name} danger: ${r.type}${r.text?" – "+r.text:""}`);
+    });
+    first=false; status("live","Live"); draw(); strip();
+  }catch(e){status("off","Offline – retrying")}
+}
+setInterval(poll,3000); poll();
 
-/* =====================================================================
-   VERSION 6 ADDITIONS
-   ===================================================================== */
-.viewer [data-admin]{display:none!important}
-.zonestrip{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.zchip{background:var(--pn);border:1px solid var(--bd);border-left:5px solid var(--ok);border-radius:12px;padding:8px 10px;font-size:13px;min-width:0}
-.zchip.l1{border-left-color:var(--wn)}.zchip.l2{border-left-color:var(--al)}
-.zchip b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.zchip span{color:var(--mu)}
-.gh{margin:18px 0 8px;font-size:15px;font-weight:600;color:var(--mu);display:flex;align-items:center;gap:8px}
-.gh::after{content:"";flex:1;height:1px;background:var(--bd)}
-.hzgrid{display:grid;gap:10px}
-.hzrow{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;display:grid;gap:7px}
-.hzrow.l1{border-color:var(--wn)}.hzrow.l2{border-color:var(--al)}
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.chip.l1{border-color:var(--wn);color:var(--wn)}.chip.l2{border-color:var(--al);color:var(--al)}
-.cam:fullscreen{aspect-ratio:auto;border:0;border-radius:0;background:#000;width:100vw;height:100vh}
-.cam:fullscreen canvas,.cam:fullscreen img{object-fit:contain}
-.cam .hd{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.55);padding:2px 8px;border-radius:8px;font-size:12px;color:#cfe}
-.checks{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.checks li label{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;font-size:14.5px;cursor:pointer}
-.checks input{width:20px;height:20px;min-height:0;margin-top:2px;accent-color:var(--ac);flex:none;padding:0}
-.checks li.done label{opacity:.6;text-decoration:line-through}
-.units{display:grid;gap:8px}
-.unit{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:9px 12px}
-.unit small{display:block;color:var(--mu)}
-.unit.dis{border-color:var(--wn)}.unit.on{border-color:var(--al)}
-.cascade{border-left:4px solid var(--al);background:color-mix(in s
+function getGps(){
+  $("locTxt").textContent="Getting GPS…";
+  if(!navigator.geolocation){$("locTxt").textContent="GPS not available. Tap the map.";return}
+  navigator.geolocation.getCurrentPosition(p=>{
+    gps={lat:p.coords.latitude,lng:p.coords.longitude};
+    if(!pick)$("locTxt").textContent=`${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} (GPS)`;
+    strip();
+  },()=>{if(!pick)$("locTxt").textContent="GPS blocked. Tap the map to choose the place."},{enableHighAccuracy:true,timeout:8000});
+}
+getGps();
+map.on("click",e=>{pick={lat:e.latlng.lat,lng:e.latlng.lng};pickMark.setLatLng(e.latlng).setOpacity(1);$("locTxt").textContent=`${pick.lat.toFixed(5)}, ${pick.lng.toFixed(5)} (chosen on map)`});
+$("locBtn").onclick=()=>{getGps();if(gps)map.setView([gps.lat,gps.lng],16)};
+$("callBtn").href="tel:"+C.EMERGENCY_NUMBER;
+$("sosBtn").onclick=()=>{if(!pick)getGps();$("dForm").showModal()};
+$("cancel").onclick=()=>$("dForm").close();
+$("sentOk").onclick=()=>$("dSent").close();
+
+$("f").addEventListener("submit",e=>{
+  e.preventDefault();
+  const loc=pick||gps;
+  if(!loc){$("locTxt").textContent="Location needed. Tap the map to choose the place.";return}
+  if(Date.now()-lastSend<30000){toast("Please wait a few seconds before sending another report.");return}
+  lastSend=Date.now();
+  const ns=nearest("sensor",loc.lat,loc.lng), nc=nearest("camera",loc.lat,loc.lng);
+  const rep={type:$("type").value,text:$("txt").value.trim().slice(0,400),level:+$("lvl").value,lat:loc.lat,lng:loc.lng,ts:Date.now(),status:"pending",source:"app"};
+  if(ns)rep.nearSensor=ns.id; if(nc)rep.nearCamera=nc.id;
+  $("dForm").close();
+  const rd=ns&&readings[ns.id];
+  $("sentSub").textContent="Sending to the control center…";
+  $("sentInfo").innerHTML=
+    `<div class="box"><b>${esc(rep.type)} · ${LV[rep.level].name}</b>${esc(rep.text||"No description")}</div>`+
+    (ns?`<div class="box"><b>Nearest sensor: ${esc(ns.name)}</b>${fmt(ns.d)} away${rd?` · reading ${esc(rd.value)} (${esc(rd.level||"normal")})`:""}</div>`:"")+
+    (nc?`<div class="box"><b>Nearest camera: ${esc(nc.name)}</b>${fmt(nc.d)} away – operators will check it</div>`:"")+
+    `<p class="mu">If someone is in danger, call <a style="color:var(--ac)" href="tel:${C.EMERGENCY_NUMBER}">${C.EMERGENCY_NUMBER}</a> now.</p>`;
+  $("dSent").showModal();
+  fetch(DB+"/inbox.json",{method:"POST",body:JSON.stringify(rep)}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
+    MINE[j.name]={s:"pending",lat:rep.lat,lng:rep.lng};saveMine();draw();
+    $("sentSub").textContent="Received by the control center. Waiting for an operator to approve it.";
+    $("txt").value="";pickMark.setOpacity(0);pick=null;
+  }).catch(()=>{lastSend=0;$("sentSub").textContent="⚠️ Could not send. Check internet and try again, or call "+C.EMERGENCY_NUMBER+"."});
+});
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
