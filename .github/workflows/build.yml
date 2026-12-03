@@ -1,4 +1,4 @@
- name: Build Android app (APK)
+name: Build Android app (APK)
 
 on:
   push:
