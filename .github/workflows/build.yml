@@ -1,4 +1,4 @@
-# AI Sentinel Alert - Android build. A space before this line is harmless. 
+# AI Sentinel Alert - Android build. A space before this line is harmless.
 name: Build Android app (APK)
 
 on:
