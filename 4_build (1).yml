@@ -1,0 +1,605 @@
+# AI Sentinel Alert - Android build. A space before this line is harmless.
+name: Build Android app (APK)
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DB_URL: https://ai-smart-rural-life-grid-default-rtdb.asia-southeast1.firebasedatabase.app
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Prepare web files
+        run: |
+          mkdir -p www
+          cp app/index.html app/alert.html app/logo.png www/
+
+      - name: Create Capacitor Android project
+        run: |
+          npm init -y
+          npm i @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "AI Sentinel Alert" com.aisentinel.publicalert --web-dir=www
+          npx cap add android
+          npx cap sync android
+
+      - name: Add native alert code (sirens, alert screen, required permissions)
+        run: |
+          D=android/app/src/main/java/com/aisentinel/publicalert
+          mkdir -p $D android/app/src/main/assets
+          cp app/alert.html android/app/src/main/assets/alert.html
+          cat > $D/MainActivity.java <<'JAVA_EOF'
+          package com.aisentinel.publicalert;
+
+          import android.Manifest;
+          import android.app.AlertDialog;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.location.LocationManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.os.PowerManager;
+          import android.provider.Settings;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.BridgeActivity;
+          import java.util.ArrayList;
+
+          public class MainActivity extends BridgeActivity {
+            private boolean askedPerm = false, askedBattery = false, askedOverlay = false;
+            private AlertDialog dlg;
+
+            @Override
+            public void onCreate(Bundle b) {
+              super.onCreate(b);
+              handle(getIntent());
+              try { ContextCompat.startForegroundService(this, new Intent(this, AlertService.class)); } catch (Exception e) { }
+            }
+
+            @Override
+            protected void onNewIntent(Intent i) { super.onNewIntent(i); handle(i); }
+
+            /* "View evacuation route" from the alert screen or the notification opens the route inside the app */
+            private void handle(Intent i) {
+              if (i != null && i.getBooleanExtra("alert", false) && Build.VERSION.SDK_INT >= 27) {
+                setShowWhenLocked(true);
+                setTurnScreenOn(true);
+              }
+              if (i != null && i.getBooleanExtra("route", false)) {
+                final Handler h = new Handler(Looper.getMainLooper());
+                Runnable r = new Runnable() {
+                  public void run() {
+                    try { getBridge().getWebView().evaluateJavascript("window.goRoute&&window.goRoute()", null); } catch (Exception e) { }
+                  }
+                };
+                h.postDelayed(r, 600);
+                h.postDelayed(r, 2500);
+                h.postDelayed(r, 5000);
+              }
+            }
+
+            @Override
+            public void onResume() { super.onResume(); steps(); }
+
+            @Override
+            public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+              super.onRequestPermissionsResult(code, perms, res);
+              steps();
+            }
+
+            private boolean has(String p) { return ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED; }
+
+            private String[] missing() {
+              ArrayList<String> need = new ArrayList<>();
+              if (!has(Manifest.permission.ACCESS_FINE_LOCATION)) { need.add(Manifest.permission.ACCESS_FINE_LOCATION); need.add(Manifest.permission.ACCESS_COARSE_LOCATION); }
+              if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) need.add(Manifest.permission.POST_NOTIFICATIONS);
+              return need.toArray(new String[0]);
+            }
+
+            private void appInfo() {
+              Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+              try { startActivity(i); } catch (Exception e) { }
+            }
+
+            /* required step: the dialog cannot be dismissed and comes back until the permission is given */
+            private void block(String title, String msg, String label, final Runnable go) {
+              if (dlg != null && dlg.isShowing()) return;
+              dlg = new AlertDialog.Builder(this).setTitle(title).setMessage(msg).setCancelable(false)
+                .setPositiveButton(label, (d, w) -> { try { go.run(); } catch (Exception e) { } }).show();
+            }
+
+            private void steps() {
+              final String[] need = missing();
+              if (need.length > 0) {
+                if (!askedPerm) { askedPerm = true; ActivityCompat.requestPermissions(this, need, 77); return; }
+                boolean canAsk = ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                  || (Build.VERSION.SDK_INT >= 33 && ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.POST_NOTIFICATIONS));
+                if (canAsk) block("Location and alerts are required", "AI Sentinel Alert needs your location and notifications to warn you about danger near you and to send your reports.", "Allow", () -> ActivityCompat.requestPermissions(this, need, 77));
+                else block("Allow access in Settings", "Location or notification access was turned off. Open the app settings, tap Permissions, and allow Location and Notifications. This app cannot work without them.", "Open settings", () -> appInfo());
+                return;
+              }
+              LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+              boolean on = Build.VERSION.SDK_INT >= 28 ? lm.isLocationEnabled() : lm.isProviderEnabled(LocationManager.GPS_PROVIDER);
+              if (!on) {
+                block("Turn on location", "Location (GPS) is switched off. Turn it on to report emergencies and see where you are on the map.", "Turn on", () -> startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)));
+                return;
+              }
+              if (!Settings.canDrawOverlays(this) && !askedOverlay) {
+                askedOverlay = true;
+                final Intent ov = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
+                new AlertDialog.Builder(this).setTitle("Show alerts over other apps (optional)")
+                  .setMessage("This makes the emergency screen appear on top of any app. Without it you still get the siren, the loud notification and the lock-screen alert. If Android says App was denied access, just tap Skip.")
+                  .setPositiveButton("Allow", (d, w) -> { try { startActivity(ov); } catch (Exception e) { } })
+                  .setNegativeButton("Skip", null).show();
+                return;
+              }
+              PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+              if (!pm.isIgnoringBatteryOptimizations(getPackageName()) && !askedBattery) {
+                askedBattery = true;
+                new AlertDialog.Builder(this).setTitle("Keep alerts working").setMessage("Allow the app to run without battery limits so alerts reach you when the phone is idle.")
+                  .setPositiveButton("Allow", (d, w) -> { try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (Exception e) { } })
+                  .setNegativeButton("Later", null).show();
+              }
+            }
+          }
+          JAVA_EOF
+          cat > $D/AlertActivity.java <<'JAVA_EOF'
+          package com.aisentinel.publicalert;
+
+          import android.app.Activity;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.graphics.Color;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.WindowManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import androidx.core.content.ContextCompat;
+          import java.io.BufferedReader;
+          import java.io.InputStream;
+          import java.io.InputStreamReader;
+
+          /* The emergency screen. It is the page alert.html shown full screen, also over the lock screen. */
+          public class AlertActivity extends Activity {
+            static final String END = "com.aisentinel.publicalert.ALERT_END";
+            private WebView web;
+            private final BroadcastReceiver end = new BroadcastReceiver() {
+              @Override
+              public void onReceive(Context c, Intent i) { finish(); }
+            };
+
+            @Override
+            protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+              getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+              getWindow().setStatusBarColor(Color.TRANSPARENT);
+              getWindow().setNavigationBarColor(Color.BLACK);
+              getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+              web = new WebView(this);
+              web.setBackgroundColor(Color.BLACK);
+              WebSettings s = web.getSettings();
+              s.setJavaScriptEnabled(true);
+              s.setDomStorageEnabled(true);
+              web.addJavascriptInterface(new Bridge(), "Native");
+              setContentView(web);
+              ContextCompat.registerReceiver(this, end, new IntentFilter(END), ContextCompat.RECEIVER_NOT_EXPORTED);
+              load(getIntent());
+            }
+
+            @Override
+            protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); load(i); }
+
+            private String asset(String name) {
+              try (InputStream in = getAssets().open(name)) {
+                BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"));
+                StringBuilder sb = new StringBuilder();
+                String l;
+                while ((l = r.readLine()) != null) sb.append(l).append('\n');
+                return sb.toString();
+              } catch (Exception e) { return "<html><body style='background:#b00;color:#fff'>ALERT</body></html>"; }
+            }
+
+            private void load(Intent i) {
+              String json = i.getStringExtra("json");
+              if (json == null) json = "{}";
+              json = json.replace("</", "<\\/");
+              String html = asset("alert.html").replace("/*__NATIVE__*/", "window.__ALERT__ = " + json + ";");
+              web.loadDataWithBaseURL("https://localhost/", html, "text/html", "utf-8", null);
+            }
+
+            private class Bridge {
+              @JavascriptInterface
+              public void dismiss() { runOnUiThread(new Runnable() { public void run() { finish(); } }); }
+
+              @JavascriptInterface
+              public void route() {
+                runOnUiThread(new Runnable() {
+                  public void run() {
+                    Intent i = new Intent(AlertActivity.this, MainActivity.class);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    i.putExtra("alert", true);
+                    i.putExtra("route", true);
+                    startActivity(i);
+                    finish();
+                  }
+                });
+              }
+            }
+
+            @Override
+            protected void onDestroy() {
+              try { unregisterReceiver(end); } catch (Exception e) { }
+              super.onDestroy();
+            }
+          }
+          JAVA_EOF
+          cat > $D/AlertService.java <<'JAVA_EOF'
+          package com.aisentinel.publicalert;
+
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
+          import android.graphics.Color;
+          import android.media.AudioAttributes;
+          import android.media.AudioFormat;
+          import android.media.AudioManager;
+          import android.media.AudioTrack;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.IBinder;
+          import android.os.Looper;
+          import android.os.VibrationEffect;
+          import android.os.Vibrator;
+          import androidx.core.app.NotificationCompat;
+          import java.io.BufferedReader;
+          import java.io.InputStreamReader;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import org.json.JSONObject;
+
+          public class AlertService extends Service {
+            static final String DB = "__DB_URL__";
+            static final long FAILSAFE_MS = 30L * 60L * 1000L;
+            private volatile boolean running = false, sirenOn = false;
+            private volatile int sirenTok = 0;
+            private String shownId = "";
+            private Thread watcher;
+            private Vibrator vib;
+            private final Handler ui = new Handler(Looper.getMainLooper());
+            private final Runnable failsafe = new Runnable() {
+              public void run() { stopSiren(); stopVibe(); }
+            };
+
+            @Override
+            public IBinder onBind(Intent i) { return null; }
+
+            @Override
+            public int onStartCommand(Intent in, int flags, int startId) {
+              NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+              if (Build.VERSION.SDK_INT >= 26) {
+                nm.createNotificationChannel(new NotificationChannel("watch", "Alert watcher", NotificationManager.IMPORTANCE_MIN));
+                NotificationChannel a = new NotificationChannel("alert", "Emergency alerts", NotificationManager.IMPORTANCE_HIGH);
+                a.setSound(null, null);
+                a.enableVibration(false);
+                nm.createNotificationChannel(a);
+                nm.createNotificationChannel(new NotificationChannel("notice", "Road and public notices", NotificationManager.IMPORTANCE_DEFAULT));
+              }
+              android.app.Notification n = new NotificationCompat.Builder(this, "watch").setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle("AI Sentinel Alert").setContentText("Watching for alerts in your area").setOngoing(true).build();
+              if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(1, n);
+              if (!running) {
+                running = true;
+                watcher = new Thread(this::watch);
+                watcher.start();
+              }
+              return START_STICKY;
+            }
+
+            @Override
+            public void onDestroy() {
+              running = false;
+              stopSiren();
+              stopVibe();
+              super.onDestroy();
+            }
+
+            private void watch() {
+              while (running) {
+                HttpURLConnection c = null;
+                try {
+                  poll();
+                  c = (HttpURLConnection) new URL(DB + "/broadcast/current.json").openConnection();
+                  c.setRequestProperty("Accept", "text/event-stream");
+                  c.setConnectTimeout(10000);
+                  c.setReadTimeout(70000);
+                  BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()));
+                  String line;
+                  while (running && (line = r.readLine()) != null) {
+                    if (line.startsWith("event: put") || line.startsWith("event: patch")) poll();
+                  }
+                } catch (Exception e) {
+                } finally {
+                  if (c != null) c.disconnect();
+                }
+                try { Thread.sleep(3000); } catch (Exception e) { }
+              }
+            }
+
+            private void poll() {
+              try {
+                HttpURLConnection c = (HttpURLConnection) new URL(DB + "/broadcast/current.json").openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()));
+                StringBuilder sb = new StringBuilder();
+                String l;
+                while ((l = r.readLine()) != null) sb.append(l);
+                c.disconnect();
+                String s = sb.toString().trim();
+                if (s.isEmpty() || s.equals("null")) { stopAlert(); return; }
+                JSONObject o = new JSONObject(s);
+                if (o.optBoolean("active", false)) startAlert(o); else stopAlert();
+              } catch (Exception e) { }
+            }
+
+            private synchronized void startAlert(JSONObject o) {
+              final String id = o.optString("id", "");
+              if (id.equals(shownId)) return;
+              shownId = id;
+              stopSiren();
+              stopVibe();
+              ui.removeCallbacks(failsafe);
+              final String json = o.toString();
+              final String kind = o.optString("kind", "emergency");
+              final String title = o.optString("title", "EMERGENCY ALERT");
+              final String msg = o.optString("message", "Emergency alert");
+              final String zone = o.optString("zone", "");
+              final String pat = o.optString("siren", "");
+              final boolean evac = o.has("evac");
+              if (kind.equals("notice")) { notifyNotice(title, msg, zone); return; }
+              ui.post(new Runnable() {
+                public void run() { try { startActivity(alertIntent(json)); } catch (Exception e) { } }
+              });
+              notifyAlert(title, msg, zone, evac, json);
+              if (!pat.isEmpty()) {
+                startSiren(pat);
+                startVibe();
+                ui.postDelayed(failsafe, FAILSAFE_MS);
+              }
+            }
+
+            private synchronized void stopAlert() {
+              if (shownId.isEmpty()) return;
+              shownId = "";
+              stopSiren();
+              stopVibe();
+              ui.removeCallbacks(failsafe);
+              NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+              nm.cancel(2);
+              nm.cancel(3);
+              sendBroadcast(new Intent(AlertActivity.END).setPackage(getPackageName()));
+            }
+
+            private Intent alertIntent(String json) {
+              Intent i = new Intent(this, AlertActivity.class);
+              i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+              i.putExtra("json", json);
+              return i;
+            }
+
+            private PendingIntent openApp(int code, boolean route) {
+              Intent i = new Intent(this, MainActivity.class);
+              i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+              i.putExtra("alert", true);
+              if (route) i.putExtra("route", true);
+              return PendingIntent.getActivity(this, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            }
+
+            private Bitmap logo() {
+              try { return BitmapFactory.decodeResource(getResources(), R.drawable.sentinel_logo); } catch (Exception e) { return null; }
+            }
+
+            private void notifyAlert(String title, String msg, String zone, boolean evac, String json) {
+              PendingIntent show = PendingIntent.getActivity(this, 0, alertIntent(json), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+              NotificationCompat.Builder b = new NotificationCompat.Builder(this, "alert").setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle(title).setContentText(zone.isEmpty() ? msg : zone + "  -  " + msg).setSubText(zone.isEmpty() ? null : zone)
+                .setStyle(new NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(msg))
+                .setColor(Color.parseColor("#E5252F")).setLargeIcon(logo()).setTicker(title)
+                .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM).setOngoing(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setContentIntent(show).setFullScreenIntent(show, true);
+              if (evac) b.addAction(0, "View evacuation route", openApp(1, true));
+              ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(2, b.build());
+            }
+
+            private void notifyNotice(String title, String msg, String zone) {
+              NotificationCompat.Builder b = new NotificationCompat.Builder(this, "notice").setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title).setContentText(msg).setStyle(new NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(msg))
+                .setSubText(zone.isEmpty() ? null : zone).setColor(Color.parseColor("#D97706")).setLargeIcon(logo())
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT).setCategory(NotificationCompat.CATEGORY_STATUS).setAutoCancel(true).setContentIntent(openApp(2, false));
+              ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(3, b.build());
+            }
+
+            /* ---------- one different siren for each hazard ---------- */
+            private double[] tone(String p, double t) {
+              double f, a = 1;
+              switch (p) {
+                case "fire": f = 650 + 800 * ((t % 0.7) / 0.7); break;
+                case "flood": { double x = (t % 6.0) / 6.0; f = 350 + 550 * x; a = x < 0.92 ? 1 : 0; break; }
+                case "gas": f = 1000; a = (t % 0.8) < 0.3 ? 1 : 0; break;
+                case "quake": f = 300 + 120 * Math.sin(2 * Math.PI * 3 * t); a = 0.55 + 0.45 * Math.sin(2 * Math.PI * 9 * t); break;
+                case "slide": f = 1300 - 1000 * ((t % 1.8) / 1.8); break;
+                case "storm": f = ((int) t) % 2 == 0 ? 720 : 1020; break;
+                case "crowd": { double x = t % 2.0; f = 1800; a = (x < 0.15 || (x > 0.3 && x < 0.45) || (x > 0.6 && x < 0.75)) ? 1 : 0; break; }
+                default: { double x = t % 3.0; f = 600 + 300 * Math.min(x, 1.0); a = x < 1.2 ? 1 : 0; break; }
+              }
+              return new double[] {f, a};
+            }
+
+            private void startSiren(final String pat) {
+              AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+              am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0);
+              sirenOn = true;
+              final int tok = ++sirenTok;
+              new Thread(() -> {
+                int sr = 22050;
+                int buf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                AudioTrack t = new AudioTrack.Builder()
+                  .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                  .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(sr).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                  .setBufferSizeInBytes(Math.max(buf, 8192)).setTransferMode(AudioTrack.MODE_STREAM).build();
+                t.play();
+                short[] s = new short[1024];
+                double ph = 0, amp = 0;
+                long n = 0;
+                while (sirenOn && tok == sirenTok) {
+                  for (int i = 0; i < s.length; i++, n++) {
+                    double[] fa = tone(pat, n / (double) sr);
+                    amp += (fa[1] - amp) * 0.02;
+                    ph += 2 * Math.PI * fa[0] / sr;
+                    s[i] = (short) ((Math.sin(ph) + 0.3 * Math.sin(2 * ph)) / 1.3 * 30000 * amp);
+                  }
+                  t.write(s, 0, s.length);
+                }
+                t.stop();
+                t.release();
+              }).start();
+            }
+
+            private void stopSiren() { sirenOn = false; sirenTok++; }
+
+            private void startVibe() {
+              vib = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+              if (vib != null && Build.VERSION.SDK_INT >= 26) vib.vibrate(VibrationEffect.createWaveform(new long[] {0, 800, 400}, 0));
+            }
+
+            private void stopVibe() { if (vib != null) vib.cancel(); }
+          }
+          JAVA_EOF
+          cat > $D/BootReceiver.java <<'JAVA_EOF'
+          package com.aisentinel.publicalert;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import androidx.core.content.ContextCompat;
+
+          public class BootReceiver extends BroadcastReceiver {
+            @Override
+            public void onReceive(Context c, Intent i) {
+              try { ContextCompat.startForegroundService(c, new Intent(c, AlertService.class)); } catch (Exception e) { }
+            }
+          }
+          JAVA_EOF
+          sed -i "s#__DB_URL__#$DB_URL#" $D/AlertService.java
+          python3 - <<'PY_EOF'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          perms = ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'POST_NOTIFICATIONS', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_SPECIAL_USE', 'RECEIVE_BOOT_COMPLETED', 'VIBRATE', 'WAKE_LOCK', 'SYSTEM_ALERT_WINDOW', 'USE_FULL_SCREEN_INTENT', 'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS']
+          add = ''.join('    <uses-permission android:name="android.permission.%s" />\n' % x for x in perms)
+          assert '<application' in s and '</application>' in s
+          s = s.replace('<application', add + '    <application', 1)
+          comp = """        <activity android:name=".AlertActivity" android:exported="false" android:launchMode="singleTask" android:taskAffinity="" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+                  <service android:name=".AlertService" android:exported="false" android:foregroundServiceType="specialUse">
+                      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Watches for emergency alerts from the control center" />
+                  </service>
+                  <receiver android:name=".BootReceiver" android:exported="true">
+                      <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+                  </receiver>
+              </application>"""
+          s = s.replace('</application>', comp, 1)
+          open(p, 'w').write(s)
+          print('manifest patched')
+          PY_EOF
+
+      - name: Make the app icon from your logo
+        run: |
+          pip install pillow
+          python3 - <<'PY_EOF'
+          import os
+          from PIL import Image, ImageDraw
+          src = Image.open('app/logo.png').convert('RGBA')
+          res = 'android/app/src/main/res'
+          for d, s in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}.items():
+              os.makedirs('%s/mipmap-%s' % (res, d), exist_ok=True)
+              big = src.resize((s * 4, s * 4), Image.LANCZOS)
+              mask = Image.new('L', (s * 4, s * 4), 0)
+              ImageDraw.Draw(mask).rounded_rectangle((0, 0, s * 4 - 1, s * 4 - 1), radius=int(s * 4 * 0.23), fill=255)
+              big.putalpha(mask)
+              leg = big.resize((s, s), Image.LANCZOS)
+              leg.save('%s/mipmap-%s/ic_launcher.png' % (res, d))
+              leg.save('%s/mipmap-%s/ic_launcher_round.png' % (res, d))
+              fs = s * 108 // 48
+              inner = src.resize((fs * 72 // 108, fs * 72 // 108), Image.LANCZOS)
+              fg = Image.new('RGBA', (fs, fs), (0, 0, 0, 0))
+              off = (fs - inner.width) // 2
+              fg.paste(inner, (off, off))
+              fg.save('%s/mipmap-%s/sentinel_fg.png' % (res, d))
+          os.makedirs(res + '/drawable-nodpi', exist_ok=True)
+          src.resize((256, 256), Image.LANCZOS).save(res + '/drawable-nodpi/sentinel_logo.png')
+          os.makedirs(res + '/mipmap-anydpi-v26', exist_ok=True)
+          xml = '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@color/sentinel_bg"/>\n    <foreground android:drawable="@mipmap/sentinel_fg"/>\n</adaptive-icon>\n'
+          open(res + '/mipmap-anydpi-v26/ic_launcher.xml', 'w').write(xml)
+          open(res + '/mipmap-anydpi-v26/ic_launcher_round.xml', 'w').write(xml)
+          os.makedirs(res + '/values', exist_ok=True)
+          open(res + '/values/sentinel_colors.xml', 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="sentinel_bg">#020817</color>\n</resources>\n')
+          print('icons done')
+          PY_EOF
+
+      - name: Fix Kotlin duplicate classes
+        run: |
+          cat >> android/app/build.gradle <<'EOT'
+
+          configurations.all {
+              resolutionStrategy {
+                  force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'
+                  force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
+                  force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
+              }
+          }
+          EOT
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AI-Sentinel-Alert-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
