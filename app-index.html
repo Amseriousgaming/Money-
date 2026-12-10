@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080d16">
+<title>AI Sentinel Alert</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#080d16;--sf:#0f1727;--rs:#141f33;--bd:#1d2b45;--tx:#e8eef8;--mu:#8497b4;--ac:#3aa8ff;--rd:#ef4444;--ok:#22c55e;--wn:#f59e0b;--sv:#14b8a6;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+#app{height:100%;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+.ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--bd);background:var(--bg);flex-wrap:nowrap}
+@media (max-width:520px){.brand small{display:none}}
+header img{width:38px;height:38px;border-radius:10px;flex:none}
+.brand{flex:1;min-width:0}.brand b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;font-weight:650;letter-spacing:.01em;line-height:1.15}.brand small{font-size:11.5px;color:var(--mu);letter-spacing:.08em;text-transform:uppercase}
+.st{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mu);white-space:nowrap}.st i{width:7px;height:7px;border-radius:50%;background:var(--wn)}.st.live i{background:var(--ok)}.st.off i{background:var(--rd)}
+.call{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--rd);color:#fff;flex:none}
+#locBar{background:#2a1f08;border-bottom:1px solid #5b4310;padding:9px 16px;font-size:13.5px}
+#banner{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:0;padding:11px 16px;text-align:left;color:#fff;font-weight:600;background:linear-gradient(90deg,#b91c1c,#dc2626)}
+#banner.notice{background:linear-gradient(90deg,#b45309,#d97706)}#banner[hidden]{display:none}
+#banner span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#banner small{font-weight:500;opacity:.9}
+main{flex:1;min-height:0;overflow:auto;padding:18px 16px 0;scroll-padding-bottom:100px}
+.view{display:none;max-width:560px;margin:0 auto;padding-bottom:20px}.view.on{display:block;animation:vin .22s ease}
+@keyframes vin{from{opacity:0;transform:translateY(6px)}}
+h1{font-size:24px;margin:0 0 4px;font-weight:700;letter-spacing:-.01em}.lead{margin:0 0 4px;color:var(--mu);font-size:14px}
+.lbl{display:flex;align-items:center;justify-content:space-between;margin:22px 0 10px;font-size:11.5px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--mu)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opt{display:flex;align-items:center;gap:10px;padding:12px;min-height:54px;text-align:left;border-radius:12px;border:1px solid var(--bd);background:var(--sf);color:var(--mu);font-size:14px;font-weight:550;line-height:1.2;transition:border-color .15s,background .15s,color .15s}
+.opt .ic{color:var(--mu)}
+.opt.on{border-color:var(--ac);background:rgba(58,168,255,.1);color:var(--tx)}.opt.on .ic{color:var(--ac)}
+.grid.em .opt.on{border-color:var(--rd);background:rgba(239,68,68,.1)}.grid.em .opt.on .ic{color:#f87171}
+.grid.sv .opt.on{border-color:var(--sv);background:rgba(20,184,166,.1)}.grid.sv .opt.on .ic{color:var(--sv)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--bd);border-radius:12px;overflow:hidden;background:var(--sf)}
+.seg button{border:0;border-right:1px solid var(--bd);background:transparent;padding:13px 4px;color:var(--mu);font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px}
+.seg button:last-child{border:0}.seg button i{width:8px;height:8px;border-radius:50%}
+.seg button.on{color:var(--tx);background:var(--rs)}
+textarea{width:100%;min-height:92px;padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--sf);resize:vertical;line-height:1.45}
+textarea::placeholder{color:#5d6f8c}textarea:focus,button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.loc{border:1px solid var(--bd);background:var(--sf);border-radius:12px;padding:12px 14px;display:grid;gap:12px}
+.locrow{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mu)}.dot{width:8px;height:8px;border-radius:50%;background:#4b5b77;flex:none}.dot.on{background:var(--ok);box-shadow:0 0 0 4px rgba(34,197,94,.18)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 14px;border-radius:10px;border:1px solid var(--bd);background:var(--rs);font-size:14px;font-weight:600}
+.btn .ic{width:18px;height:18px}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;border:0;border-radius:12px;font-size:16px;font-weight:650;color:#fff;background:var(--rd);box-shadow:0 6px 20px rgba(239,68,68,.28)}
+.cta.sv{background:var(--sv);color:#04211d;box-shadow:0 6px 20px rgba(20,184,166,.22)}.cta.ac{background:var(--ac);color:#04182b;box-shadow:none}
+.sendbar{position:sticky;bottom:0;margin:16px -16px 0;padding:14px 16px 12px;background:linear-gradient(to top,var(--bg) 70%,transparent)}
+.msg{margin:6px 0 0;color:var(--wn);font-size:13.5px}
+.note{display:flex;gap:10px;margin-top:14px;padding:11px 14px;border-radius:12px;border:1px solid #14504a;background:rgba(20,184,166,.08);color:#9be3da;font-size:13.5px}
+.card{border:1px solid var(--bd);background:var(--sf);border-radius:12px;padding:14px;margin-top:16px}
+.item{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;border:1px solid var(--bd);background:var(--sf);margin-bottom:8px}
+.item .ib{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--rs)}
+.item h4{margin:0;font-size:14.5px;font-weight:600}.item p{margin:2px 0 0;font-size:13.5px;color:var(--mu)}
+.tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase}
+.pill{padding:2px 9px;border-radius:6px;font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--wn);background:rgba(245,158,11,.12)}
+.pill.approved,.pill.done{color:var(--ok);background:rgba(34,197,94,.12)}.pill.rejected,.pill.dismissed{color:#f87171;background:rgba(239,68,68,.12)}
+.empty{text-align:center;color:var(--mu);padding:22px 8px;font-size:14px}.empty .ic{width:30px;height:30px;color:var(--ok);margin-bottom:6px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 12px}
+.stat{padding:10px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--sf)}.stat b{display:block;font-size:24px;line-height:1.1}.stat span{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
+.mapwrap{position:relative}.map{height:48vh;min-height:270px;border-radius:12px;border:1px solid var(--bd);overflow:hidden;background:#0a1220}
+.leaflet-container{font:inherit;background:#0b1320}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.93) contrast(.92) saturate(.8)}
+.leaflet-popup-content-wrapper{background:#101a2c;color:#e8eef8;border:1px solid #22385a;border-radius:12px}.leaflet-popup-tip{background:#101a2c}
+.leaflet-popup-content{margin:12px 14px;line-height:1.4}
+.leaflet-bar{border:1px solid #22385a!important;border-radius:10px!important;overflow:hidden}.leaflet-bar a{background:#101a2c;color:#e8eef8;border-color:#22385a}
+.leaflet-control-attribution{background:rgba(8,13,22,.7)!important;color:#7d90ad!important}.leaflet-control-attribution a{color:#9db4d8!important}
+.pin{display:grid;place-items:center;border-radius:50%;border:2.5px solid #fff;box-shadow:0 3px 12px rgba(0,0,0,.55);color:#fff}
+.pin .ic{width:56%;height:56%;stroke-width:2.2}
+.me-dot{width:18px;height:18px;border-radius:50%;background:#3b82f6;border:3px solid #fff;animation:meping 2s infinite}
+@keyframes meping{0%{box-shadow:0 0 0 0 rgba(59,130,246,.55)}70%,100%{box-shadow:0 0 0 20px rgba(59,130,246,0)}}
+.maploc{position:absolute;inset:0;z-index:700;display:grid;place-items:center;padding:22px;text-align:center;background:rgba(8,13,22,.86);border-radius:12px}
+.maploc h3{margin:0 0 6px;font-size:18px}.maploc p{margin:0 0 14px;color:var(--mu);font-size:14px}
+#alertOv{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2000;background:#000}#alertOv[hidden]{display:none}
+#outBtn{min-height:40px;height:40px}
+.fab{position:absolute;right:10px;bottom:10px;z-index:500;width:42px;height:42px;border-radius:10px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);display:grid;place-items:center}
+.near{margin:8px 2px 0;font-size:13.5px;color:var(--mu)}
+#hint{display:none;border-color:var(--ac);margin:0 0 10px}
+.ahead{border-radius:14px;padding:18px;color:#fff;background:linear-gradient(160deg,#c62828,#7f1111)}.ahead.notice{background:linear-gradient(160deg,#c2410c,#7c2d12)}
+.ahead small{letter-spacing:.14em;font-size:11.5px;font-weight:650;opacity:.85;text-transform:uppercase}.ahead h1{margin:6px 0 8px;font-size:26px}.ahead p{margin:10px 0 0;font-size:16px;line-height:1.45}
+.zone{display:inline-block;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.18);font-size:13px;font-weight:600}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}.steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--bd);font-size:15px}
+.steps li:last-child{border:0}.steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:var(--rs);border:1px solid var(--bd);display:grid;place-items:center;font-size:12px;font-weight:650;color:var(--ac)}
+nav{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{position:relative;border:0;background:transparent;color:var(--mu);min-height:58px;display:grid;gap:3px;justify-items:center;align-content:center;font-size:11.5px;font-weight:600;letter-spacing:.02em}
+nav .ic{width:23px;height:23px}nav button.on{color:var(--tx)}
+nav button.on::before{content:"";position:absolute;top:-1px;left:32%;right:32%;height:2px;background:var(--ac)}
+nav button[data-v="e"].on::before{background:var(--rd)}nav button[data-v="r"].on::before{background:var(--sv)}
+.bdg{position:absolute;top:7px;left:calc(50% + 7px);min-width:17px;height:17px;border-radius:9px;background:var(--rd);color:#fff;font-size:10.5px;display:grid;place-items:center;padding:0 4px}
+dialog{border:1px solid var(--bd);border-radius:16px;background:var(--sf);color:var(--tx);width:calc(100vw - 28px);max-width:420px;padding:22px;text-align:center}
+dialog::backdrop{background:rgba(3,8,16,.8)}dialog[open]{animation:pop .22s ease}@keyframes pop{from{transform:scale(.94);opacity:0}}
+dialog h2{margin:10px 0 4px;font-size:20px}dialog .item{text-align:left}
+.tick{width:52px;height:52px;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:rgba(34,197,94,.14);color:var(--ok)}.tick .ic{width:28px;height:28px;stroke-width:2.2}
+#toast{position:fixed;left:12px;right:12px;top:calc(66px + env(safe-area-inset-top,0px));z-index:999;background:var(--rs);border:1px solid var(--bd);border-left:3px solid var(--wn);border-radius:10px;padding:11px 14px;display:none;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+a{color:var(--ac)}
+#alertOv{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:28px 24px calc(28px + env(safe-area-inset-bottom,0px));color:#fff;background:linear-gradient(170deg,#d62828,#6d0c14)}
+#alertOv.notice{background:linear-gradient(170deg,#c2410c,#7c2d12)}#alertOv[hidden]{display:none}
+#alertOv .k{font-size:12px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;opacity:.85}
+#alertOv h1{font-size:34px;line-height:1.1;margin:0}#alertOv .m{font-size:19px;line-height:1.45;margin:6px 0 10px}
+#alertOv .btn{min-height:54px;font-size:16px;border-radius:12px;border:1.5px solid rgba(255,255,255,.65);background:transparent;color:#fff;width:100%}
+#alertOv .btn.w{background:#fff;border-color:#fff;color:#8a1111}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-fire" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.500 3 5.500a7 7 0 1 1-14 0c0-1.150.4-2.300 1-3a2.500 2.500 0 0 0 2.500 2.500z"/></symbol>
+<symbol id="i-flood" viewBox="0 0 24 24"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.300 0 1.900.5 2.500 1M2 12c.6.5 1.2 1 2.5 1 2.500 0 2.500-2 5-2 2.600 0 2.400 2 5 2 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1M2 18c.6.5 1.2 1 2.5 1 2.500 0 2.500-2 5-2 2.600 0 2.400 2 5 2 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1"/></symbol>
+<symbol id="i-gas" viewBox="0 0 24 24"><path d="M17.700 7.700a2.500 2.500 0 1 1 1.800 4.300H2M9.600 4.600A2 2 0 1 1 11 8H2M12.600 19.400A2 2 0 1 0 14 16H2"/></symbol>
+<symbol id="i-quake" viewBox="0 0 24 24"><path d="M22 12h-2.500a2 2 0 0 0-1.900 1.500l-2.400 8.400a.25.25 0 0 1-.5 0L9.200 2.200a.25.25 0 0 0-.5 0l-2.400 8.400A2 2 0 0 1 4.500 12H2"/></symbol>
+<symbol id="i-slide" viewBox="0 0 24 24"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></symbol>
+<symbol id="i-storm" viewBox="0 0 24 24"><path d="M6 16.300A5 5 0 0 1 8 7h.2a6 6 0 0 1 11.600 1.500A4 4 0 0 1 18 16M13 11l-4 6h6l-4 6"/></symbol>
+<symbol id="i-crowd" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.900M16 3.100a4 4 0 0 1 0 7.800"/></symbol>
+<symbol id="i-med" viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12 8v8M8 12h8"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.700-1.500-1.900C18.700 10.600 16 10 16 10s-1.300-1.400-2.200-2.300c-.5-.4-1.100-.7-1.800-.7H5c-.6 0-1.100.4-1.400.9l-1.400 2.900A3.700 3.700 0 0 0 2 12v4c0 .6.4 1 1 1h2M7 17h10"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+<symbol id="i-block" viewBox="0 0 24 24"><path d="M2 7h20v6H2zM5 13v8M19 13v8M6 7l6 6M12 7l6 6"/></symbol>
+<symbol id="i-tree" viewBox="0 0 24 24"><path d="m17 14 3 3.300a1 1 0 0 1-.7 1.700H4.700a1 1 0 0 1-.7-1.700L7 14h-.3a1 1 0 0 1-.7-1.700L9 9h-.2A1 1 0 0 1 8 7.300L12 3l4 4.300a1 1 0 0 1-.8 1.700H15l3 3.300a1 1 0 0 1-.7 1.700H17zM12 22v-3"/></symbol>
+<symbol id="i-pothole" viewBox="0 0 24 24"><path d="M2 12c0 2.200 4.500 4 10 4s10-1.800 10-4-4.500-4-10-4-10 1.800-10 4zM7 12c1.500.8 3 1 5 1s3.500-.2 5-1M12 16v4M8 15.500l-1 3M16 15.500l1 3"/></symbol>
+<symbol id="i-bridge" viewBox="0 0 24 24"><path d="M3 19h18M3 19V8M21 19V8M3 12c4-6 14-6 18 0M8 10v9M12 8v11M16 10v9"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.300 3.900 1.800 18a2 2 0 0 0 1.700 3h17a2 2 0 0 0 1.700-3L13.700 3.900a2 2 0 0 0-3.400 0zM12 9v4M12 17h.01"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+<symbol id="i-mud" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></symbol>
+<symbol id="i-leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.800 6.100C15.500 5 17 4.500 19 2c1 2 2 4.200 2 8 0 5.500-4.800 10-10 10zM2 21c0-3 1.850-5.400 5.700-6.400"/></symbol>
+<symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2.700 5.600 9.500a8 8 0 1 0 12.800 0z"/></symbol>
+<symbol id="i-glass" viewBox="0 0 24 24"><path d="M5 3l14 4-4 6 5 8-13-4 4-6z"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.900v3a2 2 0 0 1-2.200 2 19.800 19.800 0 0 1-8.600-3.100 19.500 19.500 0 0 1-6-6A19.800 19.800 0 0 1 2.100 4.200 2 2 0 0 1 4.100 2h3a2 2 0 0 1 2 1.700c.1 1 .4 1.900.7 2.800a2 2 0 0 1-.5 2.100L8 9.900a16 16 0 0 0 6 6l1.300-1.300a2 2 0 0 1 2.100-.4c.9.3 1.800.6 2.800.7a2 2 0 0 1 1.700 2z"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></symbol>
+<symbol id="i-gps" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM22 12h-3M5 12H2M12 5V2M12 22v-3"/></symbol>
+<symbol id="i-nav" viewBox="0 0 24 24"><path d="M3 11l19-9-9 19-2-8-8-2z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-broom" viewBox="0 0 24 24"><path d="M3 21h18M5 21l2-9h10l2 9M9 12V7a3 3 0 0 1 6 0v5"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+</svg>
+<div id="app">
+  <header>
+    <img src="logo.png" alt="AI Sentinel Alert">
+    <div class="brand"><b>AI Sentinel</b><small>Public safety alerts</small></div>
+    <span class="st" id="st"><i></i><span>Connecting</span></span>
+    <button class="btn" id="outBtn" type="button" hidden aria-label="Sign out" style="width:40px;padding:0"><svg class="ic"><use href="#i-out"/></svg></button>
+    <a class="call" id="callBtn" href="#" aria-label="Call the emergency number"><svg class="ic"><use href="#i-phone"/></svg></a>
+  </header>
+  <div id="locBar" hidden><div class="row"><span id="locMsg"></span><span class="sp"></span><button class="btn" id="locRetry" type="button" style="min-height:34px">Retry</button></div></div>
+  <button id="banner" type="button" hidden><svg class="ic"><use href="#i-alert"/></svg><span id="bnTxt"></span><svg class="ic"><use href="#i-chev"/></svg></button>
+  <div id="toast" role="alert"></div>
+  <main>
+    <section class="view on" id="v_e">
+      <h1>Report an emergency</h1><p class="lead">The control center is told instantly.</p>
+      <div class="lbl">Emergency</div><div class="grid em" id="gA"></div>
+      <div class="lbl">Road and public hazards</div><div class="grid em" id="gB"></div>
+      <input type="hidden" id="eType" value="Fire"><input type="hidden" id="eLvl" value="2">
+      <div class="lbl">How serious</div>
+      <div class="seg"><button type="button" data-seg="1"><i style="background:#facc15"></i>Low</button><button type="button" class="on" data-seg="2"><i style="background:#f59e0b"></i>Medium</button><button type="button" data-seg="3"><i style="background:#ef4444"></i>High</button></div>
+      <div class="lbl">What happens at this place <span id="eCnt">0/400</span></div>
+      <textarea id="eTxt" maxlength="400" placeholder="Example: smoke coming from the market building"></textarea>
+      <div class="lbl">Location</div>
+      <div class="loc"><div class="locrow"><span class="dot"></span><span id="eLoc">No location chosen yet.</span></div>
+        <div class="row"><button class="btn" id="eGps" type="button"><svg class="ic"><use href="#i-gps"/></svg>My GPS</button><button class="btn" id="ePick" type="button"><svg class="ic"><use href="#i-pin"/></svg>Choose on map</button></div></div>
+      <div class="sendbar"><button class="cta" id="eSend" type="button"><svg class="ic"><use href="#i-alert"/></svg>Send emergency report</button><p class="msg" id="eMsg"></p></div>
+      <div class="card" id="eMineCard" hidden><div class="lbl" style="margin:0 0 8px">My reports</div><div id="eMine"></div></div>
+    </section>
+
+    <section class="view" id="v_m">
+      <h1>Danger locations</h1><p class="lead">Confirmed by the control center. Updates live.</p>
+      <div class="stats"><div class="stat"><b id="cH" style="color:#f87171">0</b><span>High</span></div><div class="stat"><b id="cM" style="color:#fbbf24">0</b><span>Medium</span></div><div class="stat"><b id="cL" style="color:#facc15">0</b><span>Low</span></div></div>
+      <div class="card" id="hint"><div class="row">Tap the map where it is happening.<span class="sp"></span><button class="btn" id="hintX" type="button" style="min-height:34px">Cancel</button></div></div>
+      <div class="mapwrap"><div class="map" id="map"></div><div class="maploc" id="mapLoc" hidden><div><h3>Turn on your location</h3><p>Allow location so the map shows where you are and the dangers near you.</p><button class="cta ac" id="mapLocBtn" type="button">Turn on location</button><button class="btn" id="mapLocSkip" type="button" style="margin-top:10px">Not now</button></div></div><button class="fab" id="locMe" type="button" aria-label="Locate me"><svg class="ic"><use href="#i-gps"/></svg></button></div>
+      <p class="near" id="nearTxt"></p><p class="near" id="mapMsg" hidden>The map could not load. The list below still works.</p>
+      <div class="lbl">Active dangers</div><div id="dList"></div>
+    </section>
+
+    <section class="view" id="v_r">
+      <h1>Road cleaning</h1><p class="lead">Ask the road team to clean a road.</p>
+      <div class="note"><svg class="ic"><use href="#i-check"/></svg><span>This is a service request, not an emergency. No alarm is sent. For danger, use the Emergency tab.</span></div>
+      <div class="lbl">What needs cleaning</div><div class="grid sv" id="gR"></div>
+      <input type="hidden" id="rType" value="Garbage on the road">
+      <div class="lbl">Details <span id="rCnt">0/400</span></div>
+      <textarea id="rTxt" maxlength="400" placeholder="Example: garbage pile near the bus stop"></textarea>
+      <div class="lbl">Location</div>
+      <div class="loc"><div class="locrow"><span class="dot"></span><span id="rLoc">No location chosen yet.</span></div>
+        <div class="row"><button class="btn" id="rGps" type="button"><svg class="ic"><use href="#i-gps"/></svg>My GPS</button><button class="btn" id="rPick" type="button"><svg class="ic"><use href="#i-pin"/></svg>Choose on map</button></div></div>
+      <div class="sendbar"><button class="cta sv" id="rSend" type="button"><svg class="ic"><use href="#i-broom"/></svg>Send cleaning request</button><p class="msg" id="rMsg"></p></div>
+      <div class="card" id="rMineCard" hidden><div class="lbl" style="margin:0 0 8px">My requests</div><div id="rMine"></div></div>
+    </section>
+
+    <section class="view" id="v_a">
+      <div class="ahead" id="aHead"><small id="aKind">Emergency alert</small><h1 id="aTitle"></h1><span class="zone" id="aZone"></span><p id="aMsg2"></p></div>
+      <div id="aEvac">
+        <div class="lbl">What to do</div><ol class="steps" id="aSteps"></ol>
+        <div class="lbl">Evacuation route <span id="aDist"></span></div>
+        <div class="map" id="amap" style="height:42vh"></div>
+        <a class="cta ac" id="aNav" href="#" target="_blank" rel="noopener" style="text-decoration:none;margin-top:12px"><svg class="ic"><use href="#i-nav"/></svg>Navigate to the assembly point</a>
+      </div>
+    </section>
+  </main>
+  <nav>
+    <button data-v="e" class="on" type="button"><svg class="ic"><use href="#i-alert"/></svg>Emergency</button>
+    <button data-v="m" type="button"><svg class="ic"><use href="#i-pin"/></svg>Danger map<span class="bdg" id="nbM" hidden>0</span></button>
+    <button data-v="r" type="button"><svg class="ic"><use href="#i-broom"/></svg>Road cleaning</button>
+  </nav>
+</div>
+
+<dialog id="dSent"><div class="tick"><svg class="ic"><use href="#i-check"/></svg></div><h2 id="sH"></h2><p class="lead" id="sSub"></p><div id="sBody"></div><button class="cta ac" id="sOk" type="button" style="margin-top:16px">OK</button></dialog>
+
+<iframe id="alertOv" hidden title="Emergency alert" allow="autoplay"></iframe>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+'use strict';
+/* ---------- settings: same database URL as your Command Center ---------- */
+const CLOUD = { url: 'https://ai-smart-rural-life-grid-default-rtdb.asia-southeast1.firebasedatabase.app', phone: '112' };
+const CENTER = [20.2961, 85.8245];
+
+const LV = { 1: { n: 'Low', c: '#facc15' }, 2: { n: 'Medium', c: '#f59e0b' }, 3: { n: 'High', c: '#ef4444' } };
+const EM = [['Fire', 'fire', 'Fire'], ['Flood', 'flood', 'Flood'], ['Gas leak', 'gas', 'Gas leak'], ['Earthquake damage', 'quake', 'Earthquake'], ['Landslide', 'slide', 'Landslide'], ['Storm damage', 'storm', 'Storm'], ['Crowd crush risk', 'crowd', 'Crowd crush'], ['Medical emergency', 'med', 'Medical']];
+const HZ = [['Road accident', 'car', 'Road accident'], ['Road blocked', 'block', 'Road blocked'], ['Fallen tree', 'tree', 'Fallen tree'], ['Pothole', 'pothole', 'Pothole'], ['Bridge damage', 'bridge', 'Bridge damage'], ['Other danger', 'alert', 'Other']];
+const RC = [['Garbage on the road', 'trash', 'Garbage'], ['Mud or sand', 'mud', 'Mud or sand'], ['Fallen leaves or branches', 'leaf', 'Leaves, branches'], ['Oil or spill', 'drop', 'Oil or spill'], ['Broken glass', 'glass', 'Broken glass'], ['Other cleaning', 'spark', 'Other']];
+const IC = {}; EM.concat(HZ, RC).forEach(x => IC[x[0]] = x[1]);
+const ico = n => '<svg class="ic"><use href="#i-' + n + '"/></svg>';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tm = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
+const api = (m, p, b) => fetch(CLOUD.url.replace(/\/$/, '') + '/' + p + '.json', { method: m, body: b ? JSON.stringify(b) : undefined }).then(r => { if (!r.ok) throw 0; return r.json(); });
+const hv = (a, b, c, d) => { const t = Math.PI / 180, x = (c - a) * t, y = (d - b) * t, h = Math.sin(x / 2) ** 2 + Math.cos(a * t) * Math.cos(c * t) * Math.sin(y / 2) ** 2; return 12742000 * Math.asin(Math.sqrt(h)); };
+const fm = m => m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km';
+const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+let mapSkip = false, live = {}, seen = new Set(), first = true, pickFor = null, fit = false, view = 'e', me = null, watchId = null, bc = null;
+const maps = {}, last = { e: 0, r: 0 }, LOC = { e: null, r: null };
+let mineE = store('mineE') || {}, mineR = store('mineR') || {}, layer = null;
+
+function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 6000); if (navigator.vibrate) navigator.vibrate([150, 80, 150]); }
+const status = (c, t) => { $('st').className = 'st ' + c; $('st').lastChild.textContent = t; };
+
+/* ---------- option grids ---------- */
+function grid(id, list, hid) {
+  $(id).innerHTML = list.map((x, i) => '<button type="button" class="opt' + (hid === 'rType' && i === 0 || hid === 'eType' && id === 'gA' && i === 0 ? ' on' : '') + '" data-h="' + hid + '" data-val="' + x[0] + '">' + ico(x[1]) + '<span>' + x[2] + '</span></button>').join('');
+}
+grid('gA', EM, 'eType'); grid('gB', HZ, 'eType'); grid('gR', RC, 'rType');
+document.addEventListener('click', e => {
+  const o = e.target.closest('.opt'); if (o) { $(o.dataset.h).value = o.dataset.val; document.querySelectorAll('.opt[data-h="' + o.dataset.h + '"]').forEach(x => x.classList.toggle('on', x === o)); return; }
+  const g = e.target.closest('[data-seg]'); if (g) { $('eLvl').value = g.dataset.seg; g.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === g)); }
+});
+['e', 'r'].forEach(k => { $(k + 'Txt').oninput = ev => { $(k + 'Cnt').textContent = ev.target.value.length + '/400'; }; });
+$('callBtn').href = 'tel:' + CLOUD.phone;
+
+/* ---------- tabs and maps ---------- */
+function mk(id, c, z) {
+  if (maps[id]) return maps[id]; if (!window.L) { if (id === 'map') $('mapMsg').hidden = false; return null; }
+  const m = L.map(id, { zoomControl: false }).setView(c || (me ? [me.lat, me.lng] : CENTER), z || 15);
+  L.control.zoom({ position: 'bottomleft' }).addTo(m);
+  const tl = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+  m.lg = L.layerGroup().addTo(m); m.tl = tl; let bad = 0; tl.on('tileerror', () => { if (++bad > 4 && id === 'map') $('mapMsg').hidden = false; }); maps[id] = m; return m;
+}
+const pinIcon = (n, c, z) => L.divIcon({ className: '', iconSize: [z, z], iconAnchor: [z / 2, z / 2], popupAnchor: [0, -z / 2], html: '<div class="pin" style="width:' + z + 'px;height:' + z + 'px;background:' + c + '">' + ico(n) + '</div>' });
+function meMarker(m) {
+  if (!me) return;
+  L.circle([me.lat, me.lng], { radius: Math.min(me.acc || 30, 200), color: '#3b82f6', weight: 1, fillColor: '#3b82f6', fillOpacity: .12 }).addTo(m.lg);
+  L.marker([me.lat, me.lng], { icon: L.divIcon({ className: '', iconSize: [18, 18], iconAnchor: [9, 9], html: '<div class="me-dot"></div>' }), zIndexOffset: 1000 }).bindPopup('You are here').addTo(m.lg);
+}
+function show(v) {
+  view = v;
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v_' + v));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('hint').style.display = v === 'm' && pickFor ? 'block' : 'none'; if (pickFor) $('mapLoc').hidden = true;
+  $('app').querySelector('main').scrollTop = 0;
+  if (v === 'm') { const m = mk('map'); if (m && !m.picker) { m.picker = 1; m.on('click', ev => { if (!pickFor) return; const k = pickFor; pickFor = null; setLoc(k, { lat: ev.latlng.lat, lng: ev.latlng.lng, src: 'map' }); show(k); }); } setTimeout(() => { if (m) m.invalidateSize(); draw(); }, 60); }
+  if (v === 'a') setTimeout(drawAlert, 60);
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+
+function draw() {
+  const act = Object.values(live).filter(r => r && r.active !== false).map(r => ({ r, d: me ? hv(me.lat, me.lng, r.lat, r.lng) : null })).sort((a, b) => b.r.level - a.r.level || (a.d || 0) - (b.d || 0) || b.r.ts - a.r.ts);
+  $('dList').innerHTML = act.length ? act.map(({ r, d }) => { const l = LV[r.level] || LV[2]; return '<div class="item"><div class="ib" style="color:' + l.c + '">' + ico(IC[r.type] || 'alert') + '</div><div style="flex:1;min-width:0"><div class="row"><h4>' + esc(r.type) + '</h4><span class="tag" style="color:' + l.c + ';background:' + l.c + '22">' + l.n + '</span><span class="sp"></span><span style="font-size:12.5px;color:var(--mu)">' + tm(r.ts) + (d != null ? ' · ' + fm(d) : '') + '</span></div><p>' + esc(r.text || '') + '</p></div></div>'; }).join('') : '<div class="empty">' + ico('check') + '<div>No active dangers right now.</div></div>';
+  const n = l => act.filter(x => x.r.level === l).length; $('cH').textContent = n(3); $('cM').textContent = n(2); $('cL').textContent = n(1);
+  const b = $('nbM'); b.hidden = !act.length; b.textContent = act.length;
+  const near = act.filter(x => x.d != null).sort((a, c) => a.d - c.d)[0]; $('nearTxt').textContent = near ? 'Nearest danger: ' + near.r.type + ', ' + fm(near.d) + ' from you' : (me ? 'No dangers near you.' : '');
+  $('mapLoc').hidden = !!me || !!pickFor || mapSkip;
+  const m = maps.map; if (!m) return; m.lg.clearLayers();
+  act.forEach(({ r }) => { const l = LV[r.level] || LV[2];
+    L.circle([r.lat, r.lng], { radius: 60 + r.level * 70, color: l.c, weight: 1, fillColor: l.c, fillOpacity: .14 }).addTo(m.lg);
+    L.marker([r.lat, r.lng], { icon: pinIcon(IC[r.type] || 'alert', l.c, 30 + r.level * 4) }).bindPopup('<b>' + esc(r.type) + '</b> · ' + l.n + '<br>' + esc(r.text || '') + '<br><small style="color:#8497b4">' + tm(r.ts) + '</small>').addTo(m.lg); });
+  meMarker(m);
+  if (!m.fitDone && (me || act.length)) {
+    m.fitDone = true;
+    if (me) { const nb = act.filter(x => x.d != null && x.d < 5000).map(x => [x.r.lat, x.r.lng]); if (nb.length) m.fitBounds([[me.lat, me.lng]].concat(nb), { padding: [50, 50], maxZoom: 16 }); else m.setView([me.lat, me.lng], 15); }
+    else m.fitBounds(act.map(x => [x.r.lat, x.r.lng]), { padding: [50, 50], maxZoom: 16 });
+  }
+}
+
+/* ---------- live data ---------- */
+const stTxt = s => s === 'approved' ? 'Approved' : s === 'done' ? 'Done' : s === 'rejected' || s === 'dismissed' ? 'Not accepted' : 'Waiting';
+function lists() {
+  const f = (o, el, card) => { const m = Object.values(o).sort((a, b) => b.ts - a.ts).slice(0, 8); $(card).hidden = !m.length; $(el).innerHTML = m.map(x => '<div class="item" style="align-items:center"><div class="ib">' + ico(IC[x.type] || 'alert') + '</div><div style="flex:1"><h4>' + esc(x.type) + '</h4><p>' + tm(x.ts) + '</p></div><span class="pill ' + x.s + '">' + stTxt(x.s) + '</span></div>').join(''); };
+  f(mineE, 'eMine', 'eMineCard'); f(mineR, 'rMine', 'rMineCard');
+}
+async function poll() {
+  if (!CLOUD.url) { status('off', 'Not set up'); return; }
+  try {
+    live = await api('GET', 'live') || {};
+    showAlert(await api('GET', 'broadcast/current').catch(() => null));
+    for (const [o, key, path] of [[mineE, 'mineE', 'inbox'], [mineR, 'mineR', 'service']]) for (const [id, m] of Object.entries(o)) if (m.s === 'pending') {
+      const q = await api('GET', path + '/' + id).catch(() => null);
+      if (q && q.status && q.status !== 'pending') { m.s = q.status; store(key, o); toast(path === 'inbox' ? (q.status === 'approved' ? 'Your report was approved and is now on the danger map.' : 'Your report was reviewed and not published.') : (q.status === 'done' ? 'Your road cleaning request was completed.' : 'Your road cleaning request was closed.')); }
+    }
+    Object.entries(live).forEach(([id, r]) => { if (!r || r.active === false || seen.has(id)) return; seen.add(id); if (!first) toast((LV[r.level] || LV[2]).n + ' danger reported: ' + r.type); });
+    first = false; status('live', 'Live'); lists(); if (view === 'm') draw();
+  } catch (e) { status('off', 'Offline, retrying'); }
+}
+setInterval(poll, 3000); poll(); lists(); setInterval(flush, 8000);
+
+/* ---------- location ---------- */
+function setLoc(k, l) { LOC[k] = l; $(k + 'Loc').textContent = l.lat.toFixed(5) + ', ' + l.lng.toFixed(5) + (l.src === 'gps' ? '  (GPS)' : '  (chosen on map)'); document.querySelector('#v_' + k + ' .dot').classList.add('on'); }
+function locBar(t) { $('locMsg').textContent = t; $('locBar').hidden = false; }
+function gpsStart() {
+  if (!navigator.geolocation) { locBar('GPS is not available on this device. Use Choose on map.'); return; }
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = navigator.geolocation.watchPosition(p => {
+    me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; $('locBar').hidden = true; $('mapLoc').hidden = true;
+    ['e', 'r'].forEach(k => { if (!LOC[k] || LOC[k].src === 'gps') setLoc(k, { lat: me.lat, lng: me.lng, src: 'gps' }); });
+    if (view === 'm') draw(); if (view === 'a') drawAlert();
+  }, err => { $('mapLoc').hidden = false; locBar(err.code === 1 ? 'Location is blocked. Allow location for this app in your phone settings, then tap Retry.' : 'Location is switched off. Turn on location on your phone, then tap Retry.'); }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 25000 });
+}
+['e', 'r'].forEach(k => {
+  $(k + 'Gps').onclick = () => { if (me) setLoc(k, { lat: me.lat, lng: me.lng, src: 'gps' }); else { $(k + 'Loc').textContent = 'Getting GPS…'; gpsStart(); } };
+  $(k + 'Pick').onclick = () => { pickFor = k; show('m'); };
+});
+$('hintX').onclick = () => { const k = pickFor; pickFor = null; show(k === 'r' ? 'r' : 'e'); };
+$('locRetry').onclick = () => { $('locBar').hidden = true; gpsStart(); };
+$('locMe').onclick = () => { if (me && maps.map) maps.map.setView([me.lat, me.lng], 16); else gpsStart(); };
+$('mapLocSkip').onclick = () => { mapSkip = true; $('mapLoc').hidden = true; };
+$('mapLocBtn').onclick = () => { gpsStart(); toast('Allow location when your phone asks.'); };
+gpsStart();
+
+/* ---------- sending, with an offline queue ---------- */
+function sent(title, sub, html) { $('sH').textContent = title; $('sSub').textContent = sub; $('sBody').innerHTML = html; $('dSent').showModal(); }
+$('sOk').onclick = () => $('dSent').close();
+function queue(kind, rec) { const q = store('outbox') || []; q.push({ kind, rec }); store('outbox', q); }
+async function flush() {
+  const q = store('outbox') || []; if (!q.length || !CLOUD.url) return; const rest = [];
+  for (const it of q) { try { const j = await api('POST', it.kind === 'e' ? 'inbox' : 'service', it.rec); const o = it.kind === 'e' ? mineE : mineR; o[j.name] = { s: 'pending', type: it.rec.type, ts: it.rec.ts }; store(it.kind === 'e' ? 'mineE' : 'mineR', o); } catch (e) { rest.push(it); } }
+  store('outbox', rest); lists();
+}
+function submit(k, rec, title, bodyHtml, okMsg) {
+  const path = k === 'e' ? 'inbox' : 'service', mine = k === 'e' ? mineE : mineR;
+  sent(title, 'Sending…', bodyHtml); $('dSent').querySelector('.tick').style.opacity = 1;
+  api('POST', path, rec).then(j => { mine[j.name] = { s: 'pending', type: rec.type, ts: rec.ts }; store(k === 'e' ? 'mineE' : 'mineR', mine); lists(); $('sSub').textContent = okMsg; $(k + 'Txt').value = ''; $(k + 'Cnt').textContent = '0/400'; })
+    .catch(() => { queue(k, rec); $(k + 'Txt').value = ''; $('sSub').textContent = 'No internet right now. Saved on this phone and sent automatically when the connection returns.'; });
+}
+$('eSend').onclick = () => {
+  if (!CLOUD.url) { $('eMsg').textContent = 'The app is not set up yet.'; return; }
+  if (!LOC.e) { $('eMsg').textContent = 'Choose the location first (GPS or on the map).'; return; }
+  if (Date.now() - last.e < 30000) { toast('Please wait a few seconds before sending another report.'); return; }
+  last.e = Date.now(); $('eMsg').textContent = '';
+  const rep = { type: $('eType').value, text: $('eTxt').value.trim().slice(0, 400), level: +$('eLvl').value, lat: LOC.e.lat, lng: LOC.e.lng, ts: Date.now(), status: 'pending', by: 'app', source: LOC.e.src };
+  submit('e', rep, 'Emergency sent', '<div class="item"><div class="ib">' + ico(IC[rep.type] || 'alert') + '</div><div><h4>' + esc(rep.type) + ' · ' + LV[rep.level].n + '</h4><p>' + esc(rep.text || 'No description') + '</p></div></div><p class="lead">If someone is in danger, call <a href="tel:' + CLOUD.phone + '">' + CLOUD.phone + '</a> now.</p>', 'Received by the control center. It appears on the danger map once approved.');
+};
+$('rSend').onclick = () => {
+  if (!CLOUD.url) { $('rMsg').textContent = 'The app is not set up yet.'; return; }
+  if (!LOC.r) { $('rMsg').textContent = 'Choose the location first (GPS or on the map).'; return; }
+  if (Date.now() - last.r < 30000) { toast('Please wait a few seconds before sending another request.'); return; }
+  last.r = Date.now(); $('rMsg').textContent = '';
+  const rq = { type: $('rType').value, text: $('rTxt').value.trim().slice(0, 400), lat: LOC.r.lat, lng: LOC.r.lng, ts: Date.now(), status: 'pending', by: 'app', source: LOC.r.src };
+  submit('r', rq, 'Request sent', '<div class="item"><div class="ib">' + ico(IC[rq.type] || 'spark') + '</div><div><h4>' + esc(rq.type) + '</h4><p>' + esc(rq.text || 'No details') + '</p></div></div><p class="lead">This is a service request, not an emergency.</p>', 'Received. The road team will see it in their service list.');
+};
+
+/* ---------- alerts from the control center ---------- */
+const ovSeen = store('ovSeen') || {}, SIR = {
+  fire: t => [650 + 800 * ((t % .7) / .7), 1], flood: t => { const x = (t % 6) / 6; return [350 + 550 * x, x < .92 ? 1 : 0]; }, gas: t => [1000, (t % .8) < .3 ? 1 : 0],
+  quake: t => [300 + 120 * Math.sin(6.283 * 3 * t), .55 + .45 * Math.sin(6.283 * 9 * t)], slide: t => [1300 - 1000 * ((t % 1.8) / 1.8), 1], storm: t => [Math.floor(t) % 2 ? 1020 : 720, 1],
+  crowd: t => { const x = t % 2; return [1800, (x < .15 || (x > .3 && x < .45) || (x > .6 && x < .75)) ? 1 : 0]; }, test: t => { const x = t % 3; return [600 + 300 * Math.min(x, 1), x < 1.2 ? 1 : 0]; }
+};
+let actx = null, sir = null;
+function sirenOff() { if (sir) { clearInterval(sir.iv); try { sir.o.stop(); } catch (e) {} sir = null; } if (navigator.vibrate) navigator.vibrate(0); }
+function sirenOn(p) {
+  if (isNative || !SIR[p]) return; sirenOff();
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sawtooth'; g.gain.value = 0; o.connect(g); g.connect(actx.destination); o.start(); const t0 = actx.currentTime;
+    sir = { o, iv: setInterval(() => { const [f, a] = SIR[p](actx.currentTime - t0); o.frequency.setTargetAtTime(f, actx.currentTime, .02); g.gain.setTargetAtTime(.22 * a, actx.currentTime, .02); }, 40) }; if (actx.state === 'suspended') actx.resume(); } catch (e) {}
+}
+function paintAlert() {
+  const b = bc, n = b.kind === 'notice', hasEv = !!(b.evac && b.evac.route);
+  $('banner').hidden = false; $('banner').className = n ? 'notice' : ''; $('bnTxt').innerHTML = esc(b.title || 'Alert') + (b.zone ? ' <small>· ' + esc(b.zone) + '</small>' : '');
+  $('aHead').className = 'ahead' + (n ? ' notice' : ''); $('aKind').textContent = n ? 'Road notice' : (b.hazard === 'Test' ? 'Test alert' : 'Emergency alert');
+  $('aTitle').textContent = b.title || ''; $('aZone').textContent = b.zone || ''; $('aZone').hidden = !b.zone; $('aMsg2').textContent = b.message || '';
+  $('aEvac').hidden = !hasEv; if (hasEv) { $('aSteps').innerHTML = (b.evac.steps || []).map(s => '<li>' + esc(s) + '</li>').join(''); $('aNav').href = 'https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=' + b.evac.assembly.lat + ',' + b.evac.assembly.lng; }
+}
+function drawAlert() {
+  if (!bc || !bc.evac) return; const m = mk('amap'); if (!m) return; m.invalidateSize(); m.lg.clearLayers();
+  const e = bc.evac, as = e.assembly;
+  L.polyline(e.route, { color: '#0b3d1f', weight: 9, opacity: .8 }).addTo(m.lg);
+  L.polyline(e.route, { color: '#22c55e', weight: 5, opacity: 1, dashArray: '1 10', lineCap: 'round' }).addTo(m.lg);
+  L.marker(e.route[0], { icon: pinIcon('alert', '#ef4444', 34) }).bindPopup('Danger area').addTo(m.lg);
+  L.marker([as.lat, as.lng], { icon: pinIcon('check', '#22c55e', 36) }).bindPopup('Assembly point').addTo(m.lg);
+  const pts = e.route.slice(); meMarker(m); if (me) pts.push([me.lat, me.lng]);
+  if (!m.fitDone) { m.fitDone = true; m.fitBounds(pts, { padding: [36, 36], maxZoom: 17 }); }
+  $('aDist').textContent = me ? fm(hv(me.lat, me.lng, as.lat, as.lng)) + ' to assembly point' : '';
+}
+function overlay(b) {
+  const j = btoa(unescape(encodeURIComponent(JSON.stringify(b))));
+  $('alertOv').src = 'alert.html#' + j; $('alertOv').hidden = false;
+}
+function maybeShow() {
+  if (!bc || ovSeen[bc.id] || document.visibilityState !== 'visible') return;
+  ovSeen[bc.id] = 1; store('ovSeen', ovSeen);
+  if (isNative && bc.kind !== 'notice' && bc.evac) show('a');          /* the phone already showed its own full-screen alert */
+  else if (isNative && bc.kind !== 'notice') { /* test alert: nothing more to open */ }
+  else { overlay(bc); if (bc.siren) sirenOn(bc.siren); if (navigator.vibrate) navigator.vibrate([500, 250, 500]); }
+}
+const MALE_RE = /male|david|mark|daniel|alex|james|george|guy|ravi|rishi|thomas|fred|aaron|ryan|brian|eric|arthur|gordon/i, FEMALE_RE = /female|zira|samantha|susan|hazel|heera|karen|moira|victoria|fiona|tessa|veena|linda|catherine|jenny|aria|emma|sara|kalpana/i;
+function maleVoice() { const vs = ((window.speechSynthesis && speechSynthesis.getVoices()) || []).filter(v => /^en/i.test(v.lang)); return vs.find(v => MALE_RE.test(v.name) && !FEMALE_RE.test(v.name)) || null; }
+function sayMale(text) {   /* text to speech with a male voice; if the phone has none, a deeper pitch is used */
+  try { const sy = window.speechSynthesis; if (!sy || !text) return; sy.cancel();
+    const u = new SpeechSynthesisUtterance(text), v = maleVoice();
+    if (v) { u.voice = v; u.lang = v.lang; u.pitch = .9; } else { u.lang = 'en-IN'; u.pitch = .5; }
+    u.rate = .95; u.volume = 1; sy.speak(u); } catch (e) {}
+}
+const spoken = store('spoken') || {};
+function announce(b) {   /* new announcement: text notification + spoken by a male voice */
+  const say = (b.title || 'Alert') + '. ' + (b.zone ? b.zone + '. ' : '') + (b.message || '');
+  toast((b.title || 'Alert') + ': ' + (b.message || ''), b.kind === 'notice' ? 0 : 1);
+  try { if (!isNative && window.Notification && Notification.permission === 'granted') new Notification(b.title || 'Alert', { body: b.message || '' }); } catch (e) {}
+  if (!spoken[b.id]) { spoken[b.id] = 1; store('spoken', spoken); sayMale(say); }
+}
+document.addEventListener('pointerdown', () => {   /* browsers allow speech only after a first tap */
+  try { if (!isNative && window.Notification && Notification.permission === 'default') Notification.requestPermission(); const s = window.speechSynthesis; if (s && !s.speaking) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; s.speak(u); } } catch (e) {}
+}, { once: true });
+try { if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {}; } catch (e) {}
+function showAlert(b) {
+  if (!b || !b.active) { if (bc) { bc = null; $('alertOv').hidden = true; $('banner').hidden = true; sirenOff(); if (view === 'a') show('e'); } return; }
+  if (!bc || bc.id !== b.id) { bc = b; paintAlert(); maybeShow(); announce(b); } else bc = b;
+  if (wantRoute && bc.evac) { wantRoute = false; show('a'); }
+}
+window.addEventListener('message', e => {
+  const d = e.data || {}; if (d.sentinel === 'dismiss') { $('alertOv').hidden = true; } else if (d.sentinel === 'route') { $('alertOv').hidden = true; if (bc && bc.evac) show('a'); }
+});
+let wantRoute = false;
+window.goRoute = () => { wantRoute = true; if (bc && bc.evac) { wantRoute = false; show('a'); } };
+const EMBED = /[?&]embed=1/.test(location.search);
+if (EMBED) { $('outBtn').hidden = false; $('outBtn').onclick = () => parent.postMessage('sentinel-signout', '*'); }
+$('banner').onclick = () => { if (bc) sayMale((bc.title || '') + '. ' + (bc.message || '')); if (bc && bc.kind === 'notice') overlay(bc); else show('a'); };
+document.addEventListener('visibilitychange', maybeShow);
+</script>
+</body>
+</html>
